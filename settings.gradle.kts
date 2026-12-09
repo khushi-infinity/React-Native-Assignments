@@ -25,4 +25,3 @@ dependencyResolutionManagement {
 rootProject.name = "CampusStore"
 
 include(":app")
-project(":app").projectDir = file("Assignment1/CampusStore-main/app")
