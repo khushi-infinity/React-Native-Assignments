@@ -1,0 +1,6 @@
+{
+  "name": "CampusStore",
+  "description": "Campus essentials browsing app for stationery, snacks, study gear, bottles, and room essentials.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
