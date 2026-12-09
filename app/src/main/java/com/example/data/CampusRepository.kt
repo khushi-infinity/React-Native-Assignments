@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import org.json.JSONObject
 import retrofit2.HttpException
 
 data class CategoryDetailPayload(
@@ -73,14 +74,7 @@ class SupabaseCampusRepository(
     } catch (cancel: CancellationException) {
       throw cancel
     } catch (http: HttpException) {
-      val message =
-        when (http.code()) {
-          401, 403 ->
-            "Access denied by Supabase Data API (${http.code()}). Verify your publishable key, grants, and RLS SELECT policies."
-          404 -> "Supabase endpoint not found (404). Verify SUPABASE_URL and exposed tables."
-          else -> "Supabase request failed with HTTP ${http.code()}."
-        }
-      Result.failure(IllegalStateException(message, http))
+      Result.failure(IllegalStateException(formatHttpErrorMessage(http), http))
     } catch (io: IOException) {
       Result.failure(
         IOException("Unable to reach CampusStore database. Check your network connection and retry.", io),
@@ -92,5 +86,38 @@ class SupabaseCampusRepository(
         IllegalStateException(unexpected.message ?: "Unexpected error loading catalogue data.", unexpected),
       )
     }
+  }
+
+  internal fun formatHttpErrorMessage(http: HttpException): String {
+    val rawBody = runCatching { http.response()?.errorBody()?.string() }.getOrNull().orEmpty()
+    val (pgCode, pgMessage) = parsePostgrestError(rawBody)
+
+    return when (http.code()) {
+      401, 403 ->
+        "Access denied by Supabase Data API (${http.code()}). Verify your publishable key and run database/permissions.sql.${detailSuffix(pgCode, pgMessage)}"
+      404 ->
+        if (pgCode == "PGRST205" || pgMessage.contains("schema cache", ignoreCase = true)) {
+          "Supabase table not found in Data API (${pgCode ?: "404"}). Run database/schema.sql and database/permissions.sql in Supabase SQL Editor, then retry."
+        } else {
+          "Supabase endpoint not found (404). Verify SUPABASE_URL (https://<project-ref>.supabase.co) and that public.category/public.products exist.${detailSuffix(pgCode, pgMessage)}"
+        }
+      else ->
+        "Supabase request failed with HTTP ${http.code()}.${detailSuffix(pgCode, pgMessage)}"
+    }
+  }
+
+  private fun parsePostgrestError(rawBody: String): Pair<String?, String> {
+    if (rawBody.isBlank()) return null to ""
+    return runCatching {
+      val json = JSONObject(rawBody)
+      val code = json.optString("code").takeIf { it.isNotBlank() }
+      val message = json.optString("message").takeIf { it.isNotBlank() }.orEmpty()
+      code to message
+    }.getOrElse { null to "" }
+  }
+
+  private fun detailSuffix(code: String?, message: String): String {
+    val parts = listOfNotNull(code?.takeIf { it.isNotBlank() }, message.takeIf { it.isNotBlank() })
+    return if (parts.isEmpty()) "" else " (${parts.joinToString(": ")})"
   }
 }

@@ -376,7 +376,7 @@ private fun CampusHeaderCard() {
             colors =
               listOf(
                 MaterialTheme.colorScheme.primary,
-                MaterialTheme.colorScheme.primaryContainer,
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.84f),
               ),
           ),
         ),

@@ -17,12 +17,20 @@ object SupabaseClient {
   @Volatile private var cachedConfig: Pair<String, String>? = null
   @Volatile private var cachedService: SupabaseApiService? = null
 
+  fun normalizeBaseUrl(rawUrl: String): String {
+    var clean = rawUrl.trim().trim('"', '\'').trim().trimEnd('/')
+    if (clean.endsWith("/rest/v1", ignoreCase = true)) {
+      clean = clean.dropLast("/rest/v1".length).trimEnd('/')
+    }
+    return clean
+  }
+
   fun createService(
     rawUrl: String = BuildConfig.SUPABASE_URL,
     rawKey: String = BuildConfig.SUPABASE_KEY,
   ): Result<SupabaseApiService> {
-    val cleanUrl = rawUrl.trim().trimEnd('/')
-    val cleanKey = rawKey.trim()
+    val cleanUrl = normalizeBaseUrl(rawUrl)
+    val cleanKey = rawKey.trim().trim('"', '\'').trim()
 
     if (
       cleanUrl.isEmpty() ||
@@ -48,6 +56,16 @@ object SupabaseClient {
       return Result.failure(
         SupabaseConfigurationException(
           "Invalid SUPABASE_URL. Expected a valid https://<project-ref>.supabase.co base URL.",
+        ),
+      )
+    }
+
+    if (parsedUrl.host.equals("supabase.com", ignoreCase = true) ||
+      parsedUrl.host.equals("app.supabase.com", ignoreCase = true)
+    ) {
+      return Result.failure(
+        SupabaseConfigurationException(
+          "SUPABASE_URL points to the Supabase Dashboard. Use your Project API URL (https://<project-ref>.supabase.co) from Project Settings → Data API.",
         ),
       )
     }

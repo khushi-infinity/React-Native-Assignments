@@ -61,6 +61,25 @@ class ExampleUnitTest {
       SupabaseClient.createService(rawUrl = "http://demo.supabase.co", rawKey = "anon_key")
     assertTrue(httpResult.isFailure)
     assertTrue(httpResult.exceptionOrNull() is SupabaseConfigurationException)
+
+    val dashboardResult =
+      SupabaseClient.createService(
+        rawUrl = "https://supabase.com/dashboard/project/abc123",
+        rawKey = "anon_key",
+      )
+    assertTrue(dashboardResult.isFailure)
+    assertTrue(dashboardResult.exceptionOrNull() is SupabaseConfigurationException)
+
+    assertEquals(
+      "https://demo.supabase.co",
+      SupabaseClient.normalizeBaseUrl(" \"https://demo.supabase.co/rest/v1/\" "),
+    )
+    assertTrue(
+      SupabaseClient.createService(
+        rawUrl = "https://demo.supabase.co/rest/v1/",
+        rawKey = "anon_key",
+      ).isSuccess,
+    )
   }
 
   @Test
